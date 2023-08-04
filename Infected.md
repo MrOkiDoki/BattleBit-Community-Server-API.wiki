@@ -8,7 +8,6 @@ using BattleBitAPI.Server;
 using BattleBitAPI.Common;
 using System.Numerics;
 
-namespace CommunityServerAPI.Examples.Infected;
 
 class Program
 {

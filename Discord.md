@@ -7,9 +7,7 @@ using BattleBitAPI.Common;
 using System.Text.Json;
 using System.Text;
 using System.Numerics;
-using CommunityServerAPI.Examples.Infected;
 
-namespace CommunityServerAPI.Examples.Discord;
 
 class Program
 {
