@@ -1,5 +1,3 @@
-# BattleBit Remastered Community server API
-
 This repository provides an API that can be used to handle events on your community server and manipulate them.
 
 ## Getting started

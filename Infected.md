@@ -1,5 +1,3 @@
-# Infected
-
 In this example, we create a game where you can become 'infected'. Any non-infected player that gets killed by an infected player becomes 'infected'.
 
 `program.cs`:
