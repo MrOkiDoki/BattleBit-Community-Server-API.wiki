@@ -43,12 +43,12 @@ class Program
 
     private static async Task HandleGameServerConnected(GameServer server)
     {
-        await SendDiscordMessage($"Gameserver {server.ServerName} connected");
+        SendDiscordMessage($"Gameserver {server.ServerName} connected");
     }
 
     private static async Task HandleGameServerDisconnected(GameServer server)
     {
-        await SendDiscordMessage($"Gameserver {server.ServerName} disconnected");
+        SendDiscordMessage($"Gameserver {server.ServerName} disconnected");
     }
 
     private async static Task HandlePlayerKill(
@@ -58,23 +58,23 @@ class Program
         Vector3 victimPos,
         string toolUsed)
     {
-        await SendDiscordMessage($"{killer.Name} killed {victim.Name}");
+        SendDiscordMessage($"{killer.Name} killed {victim.Name}");
     }
 
     private static async Task HandlePlayerDisconnected(MyPlayer player)
     {
-        await SendDiscordMessage($"{player.Name} disconnected from {player.GameServer.ServerName}");
+        SendDiscordMessage($"{player.Name} disconnected from {player.GameServer.ServerName}");
     }
 
     private static async Task HandlePlayerConnected(MyPlayer player)
     {
-        await SendDiscordMessage($"{player.Name} connected to {player.GameServer.ServerName}");
+        SendDiscordMessage($"{player.Name} connected to {player.GameServer.ServerName}");
     }
     
     private static async Task HandleGameMesssage(MyPlayer player, ChatChannel channel, string message)
     {
         // Keep in mind that this application could listen to multiple servers.
-        await SendDiscordMessage($"{player.GameServer.ServerName} - {player.Name}: {message}");
+        SendDiscordMessage($"{player.GameServer.ServerName} - {player.Name}: {message}");
     }
 
     // Sends a Discord message by sending a POST request to our webhook.
