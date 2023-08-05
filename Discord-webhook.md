@@ -1,5 +1,7 @@
 In this example, we use a Discord webhook to send messages to a Discord channel when certain events happen on the gameserver.
 
+`Program.cs`:
+
 ```csharp
 using BattleBitAPI;
 using BattleBitAPI.Server;
@@ -8,12 +10,11 @@ using System.Text.Json;
 using System.Text;
 using System.Numerics;
 
-
 class Program
 {
     private static HttpClient _client;
     private static readonly string DiscordWebhookUrl = "https://discord.com/api/webhooks/xxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
-    
+
     public static void Main(string[] args)
     {
         var listener = new ServerListener<MyPlayer>();
@@ -25,6 +26,7 @@ class Program
         listener.OnAPlayerKilledAnotherPlayer += HandlePlayerKill;
         listener.OnGameServerConnected += HandleGameServerConnected;
         listener.OnGameServerDisconnected += HandleGameServerDisconnected;
+        listener.OnPlayerReported += HandlePlayerReported;
 
         // Port. Address + port will be given to the gameserver in its launch options.
         listener.Start(29294);
@@ -37,6 +39,17 @@ class Program
 
         // Block this task until the program is closed.
         Thread.Sleep(-1);
+    }
+
+    private static async Task HandlePlayerReported(
+        MyPlayer reporter,
+        MyPlayer reportedPlayer,
+        ReportReason reason,
+        string note)
+    {
+        SendDiscordMessage($"{reportedPlayer.SteamID} - {reportedPlayer.Name} \n" +
+            $" was reported by {reporter.SteamID} - {reporter.Name} \n" +
+            $" for {reason.ToString()}. Note: {note}");
     }
 
     private static async Task HandleGameServerConnected(GameServer server)
@@ -68,7 +81,7 @@ class Program
     {
         SendDiscordMessage($"{player.Name} connected to {player.GameServer.ServerName}");
     }
-    
+
     private static async Task HandleGameMesssage(MyPlayer player, ChatChannel channel, string message)
     {
         // Keep in mind that this application could listen to multiple servers.
@@ -76,6 +89,7 @@ class Program
     }
 
     // Sends a Discord message by sending a POST request to our webhook.
+    // Use embeds if you want to make it look nicer.
     public async static Task SendDiscordMessage(string message)
     {
         using StringContent jsonContent = new(
@@ -93,3 +107,4 @@ class Program
 class MyPlayer : Player
 {
 }
+```
