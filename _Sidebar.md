@@ -5,4 +5,5 @@
  **Examples**
 
 - [Infected](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Infected)
-- [Discord bridge](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Discord)
+- [Discord webhook](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Discord-webhook)
+- [Discord bot](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Discord-bot)
