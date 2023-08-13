@@ -18,6 +18,7 @@ class Program
     }
 }
 
+
 class MyPlayer : Player<MyPlayer>
 {
     public bool IsInfected;
@@ -34,6 +35,7 @@ class MyPlayer : Player<MyPlayer>
 
     }
 }
+
 
 class MyGameServer : GameServer<MyPlayer>
 {
@@ -107,6 +109,7 @@ class MyGameServer : GameServer<MyPlayer>
 
         return request;
     }
+
     public override async Task OnPlayerSpawned(MyPlayer player)
     {
         if(player.IsInfected) // Give funny bonuses to infected players.
@@ -130,10 +133,9 @@ class MyGameServer : GameServer<MyPlayer>
     }
 
     // ------------- Private -----------
-
     private void InfectRando()
     {
-        // The one who gets infected is someone at a random index of ALlPlayers.
+        // The one who gets infected is someone at a random index of AllPlayers.
         // For random index generation, keep in mind that arrays start at 0 :^)
         // We generate an index between 0 and the size of `AllPlayers` - 1.
         InfectPlayer(AllPlayers.ElementAt(Random.Shared.Next(0, AllPlayers.Count() - 1)));
