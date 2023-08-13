@@ -2,6 +2,8 @@
 
 In this example, we want to connect to a database to store player stats and ban certain weapons. We will use EntityFramework for this with a MySQL database. You will need to already have database for this.
 
+**The full code for this example can be found [here](https://github.com/Julgers/Database-connection-example).**
+
 To install our dependencies, run the following commands:
 
 ```bash
@@ -353,13 +355,13 @@ dotnet tool install --global dotnet-ef
 
 Then, you need to add a migration.
 
-To do this, run:
+To do this, run
 
 ```bash
 dotnet ef migrations add InitialCreate
 ```
 
-To run the migration, run
+Our code in `Program.cs` already applies migrations on startup. However, if you want to do this manually, you can run
 
 ```bash
 dotnet ef database update
