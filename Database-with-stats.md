@@ -219,6 +219,8 @@ public class BannedWeaponRepository : IRepository<BannedWeapon, string>
 
 It's finally time to create our main application logic. We register several callback for events like `OnGetPlayerStats` and `OnPlayerJoin`. We also register a command handler for the `!banweapon` and `!unbanweapon` commands.
 
+Since we are passing a `DatabaseContext` to the repositories, the abstraction is leaky, as that is something specific to our storage system. There are ways of solving this issue, but I want to keep the example as simple as possible for now.
+
 `Program.cs`:
 
 ```csharp
