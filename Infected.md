@@ -4,95 +4,161 @@ In this example, we create a game where you can become 'infected'. Any non-infec
 
 ```csharp
 using BattleBitAPI;
-using BattleBitAPI.Server;
 using BattleBitAPI.Common;
-using System.Numerics;
-
+using BattleBitAPI.Server;
 
 class Program
 {
     static void Main(string[] args)
     {
-        var listener = new ServerListener<MyPlayer>();
-
-        // Hook our own callback(s) to the listener that we just made
-        listener.OnAPlayerKilledAnotherPlayer += OnAPlayerKilledAnotherPlayer;
-        listener.OnPlayerSpawning += OnPlayerSpawning;
-
-        // Port. Address + port will be given to the gameserver in its launch options.
+        var listener = new ServerListener<MyPlayer, MyGameServer>();
         listener.Start(29294);
 
-        // Block this task until the program is closed.
         Thread.Sleep(-1);
     }
+}
 
-    private async static Task<PlayerSpawnRequest> OnPlayerSpawning(MyPlayer player, PlayerSpawnRequest request)
+class MyPlayer : Player<MyPlayer>
+{
+    public bool IsInfected;
+    
+    // Just a function that will help us to keep infected people and non infected in separate teams
+    public void PutIntoTeam(Team team)
     {
-        // Whatever you want to do when an infected player is spawning.
+        if (team == Team) return;
+        
+        if (IsAlive)
+            Kill();
+        
+        ChangeTeam();
+
+    }
+}
+
+class MyGameServer : GameServer<MyPlayer>
+{
+    // ----------------- Public override -----------------
+    public override async Task OnRoundStarted()
+    {
+        // Right now we should have no one who is infected.
+        InfectRando();
+
+        // We need to make sure everyone's in the right team when the game starts.
+        foreach (var player in AllPlayers)
+        {
+            // Team B for infected, A for non-infected
+            player.PutIntoTeam(player.IsInfected ? Team.TeamB : Team.TeamA);
+        }
+    }
+    
+    public override async Task OnRoundEnded()
+    {
+        // Clean up
+        foreach (var player in AllPlayers.Where(p => p.IsInfected))
+            player.IsInfected = false;
+    }
+
+    public override async Task OnAPlayerKilledAnotherPlayer(OnPlayerKillArguments<MyPlayer> args)
+    {
+        // Technically this should never occur, but just to be safe.
+        if (!args.Killer.IsInfected)
+            return;
+        
+        InfectPlayer(args.Victim);
+    }
+
+    public override async Task<OnPlayerSpawnArguments> OnPlayerSpawning(MyPlayer player, OnPlayerSpawnArguments request)
+    {
+        // We do player.PutIntoTeam() here to double check that the player didn't just swap teams themselves.
         if (player.IsInfected)
         {
+            player.PutIntoTeam(Team.TeamB);
             // No primary
-            request.Loadout.PrimaryWeapon.Tool = null;
-
+            request.Loadout.PrimaryWeapon = default;
+            
             // No secondary
-            request.Loadout.SecondaryWeapon.Tool = null;
-
-            // Pickaxe in LightGadget slot
-            request.Loadout.LightGadget = Gadgets.Pickaxe;
-
-            // No heavy gadget
-            request.Loadout.HeavyGadget = null;
-
-            // No chest armor
-            request.Wearings.Chest = null;
-
+            request.Loadout.SecondaryWeapon = default;
+            
+            // No light gadget
+            request.Loadout.LightGadget = null;
+            
+            // Sledgehammer
+            request.Loadout.HeavyGadget = Gadgets.SledgeHammer;
+            
+            // No nades
+            request.Loadout.Throwable = null;
+            
             // No spawn protection
             request.SpawnProtection = 0f;
         }
-
         else // Whatever you want to do when a non-infected player is spawning.
         {
+            player.PutIntoTeam(Team.TeamA);
             // force primary weapon to M4A1
             request.Loadout.PrimaryWeapon.Tool = Weapons.M4A1;
-
-            // Don't allow C4
-            if (request.Loadout.HeavyGadget == Gadgets.C4)
-                request.Loadout.HeavyGadget = null;
 
             // Give 10 extra magazines on primary
             request.Loadout.PrimaryExtraMagazines += 10;
 
             // Give 5 extra throwables
             request.Loadout.ThrowableExtra += 5;
+
         }
 
         return request;
     }
-
-    private async static Task OnAPlayerKilledAnotherPlayer(
-        MyPlayer killer,
-        Vector3 killerPos,
-        MyPlayer victim,
-        Vector3 victimPos,
-        string toolUsed)
+    public override async Task OnPlayerSpawned(MyPlayer player)
     {
-        if (!killer.IsInfected)
-            return;
-        // Set the victim to be infected. Note that we use "MyPlayer" in these function arguments instead of "Player".
-        victim.IsInfected = true;
-
-        // Announce that they have been infected.
-        victim.GameServer.AnnounceShort($"{victim.Name} has been infected by {killer.Name}!");
-
-        // Message the player that they have been infected.
-        victim.Message("You have been infected!");
+        if(player.IsInfected) // Give funny bonuses to infected players.
+        {
+            player.SetRunningSpeedMultiplier(2f);
+            player.SetJumpMultiplier(2f);
+            player.SetFallDamageMultiplier(0f);
+            player.SetReceiveDamageMultiplier(0.1f);
+            player.SetGiveDamageMultiplier(4f);
+        }
     }
-}
+    
+    public override async Task OnPlayerDisconnected(MyPlayer player)
+    {
+        // Someone just left.... maybe everyone is now infected, or no one. We handle that here
+        
+        EndIfAllInfected();
+        
+        if (!AllPlayers.Any(p => p.IsInfected))
+            InfectRando();
+    }
 
-class MyPlayer : Player
-{
-    // Any player on the server can either be infected or not.
-    public bool IsInfected = false;
+    // ------------- Private -----------
+
+    private void InfectRando()
+    {
+        // The one who gets infected is someone at a random index of ALlPlayers.
+        // For random index generation, keep in mind that arrays start at 0 :^)
+        // We generate an index between 0 and the size of `AllPlayers` - 1.
+        InfectPlayer(AllPlayers.ElementAt(Random.Shared.Next(0, AllPlayers.Count() - 1)));
+    }
+    
+    private void InfectPlayer(MyPlayer player)
+    {
+        player.IsInfected = true;
+        player.Message("You have been infected!");
+        
+        player.PutIntoTeam(Team.TeamB);
+
+        SayToChat($"SERVER: {player.Name} has been infected!");
+        
+        EndIfAllInfected();
+    }
+
+    private void EndIfAllInfected()
+    {
+        // This function ends when everyone's infected, so here we return early if that's not the case.
+        if (!AllPlayers.All(p => p.IsInfected)) return;
+        
+        AnnounceShort("Everyone has been infected!");
+        ForceEndGame();
+    }
 }
 
 ```
