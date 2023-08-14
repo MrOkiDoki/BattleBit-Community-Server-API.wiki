@@ -136,13 +136,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CommunityServerAPI.Repositories;
 
-public class PlayerRepository : IRepository<ServerPlayer, ulong>
+public class PlayerRepository : IRepository<ServerPlayer, ulong>, IAsyncDisposable
 {
     private readonly DatabaseContext _context;
     
-    public PlayerRepository(DatabaseContext context)
+    public PlayerRepository()
     {
-        _context = context;
+        _context = new DatabaseContext();
     }
     
     public async Task CreateAsync(ServerPlayer player)
@@ -165,10 +165,29 @@ public class PlayerRepository : IRepository<ServerPlayer, ulong>
     
     public async Task<bool> ExistsAsync(ulong steamId)
         => await _context.Player.AnyAsync(p => p.steamId == steamId);
-    
-    public async Task<ServerPlayer?> FindAsync(ulong steamId)
-        => await _context.Player.FirstOrDefaultAsync(p => p.steamId == steamId);
 
+    public async Task<ServerPlayer?> FindAsync(ulong steamId)
+    {
+        return await _context.Player.FirstOrDefaultAsync(p => p.steamId == steamId);
+    }
+    
+    /*
+     * DbContext instances are meant to be used for only ONE SQL transaction. We do that transaction and then have to dispose it.
+     * With this function and being an IDisposable, we dispose the DatabaseContext when we dispose the repository.
+     * Otherwise, we would have to dispose the context in the actual application logic, which would make our abstraction a lot more leaky.
+     * Now we just dispose the repository in the application logic. This gives away less storage implementation details.
+     * We use DisposeAsync() and implement an IAsyncDisposable because we have to await if the transactions are finished before disposing.
+     */
+    public async ValueTask DisposeAsync()
+    {
+        // Makes it harder to misuse the repository class.
+        if (_context.Database.CurrentTransaction != null)
+            throw new Exception("Disposing DatabaseContext while still in use!");
+        
+        await _context.DisposeAsync();
+        GC.SuppressFinalize(this);
+        await Task.CompletedTask;
+    }
 }
 ```
 
@@ -180,13 +199,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CommunityServerAPI.Repositories;
 
-public class BannedWeaponRepository : IRepository<BannedWeapon, string>
+public class BannedWeaponRepository : IRepository<BannedWeapon, string>, IAsyncDisposable
 {
     private readonly DatabaseContext _context;
     
-    public BannedWeaponRepository(DatabaseContext context)
+    public BannedWeaponRepository()
     {
-        _context = context;
+        _context = new DatabaseContext();
     }
 
     public async Task CreateAsync(BannedWeapon weapon)
@@ -212,6 +231,25 @@ public class BannedWeaponRepository : IRepository<BannedWeapon, string>
 
     public async Task<BannedWeapon?> FindAsync(string weaponName)
         => await _context.BannedWeapons.FirstOrDefaultAsync(w => w.Name == weaponName);
+    
+
+    /*
+     * DbContext instances are meant to be used for only ONE SQL transaction. We do that transaction and then have to dispose it.
+     * With this function and being an IDisposable, we dispose the DatabaseContext when we dispose the repository.
+     * Otherwise, we would have to dispose the context in the actual application logic, which would make our abstraction a lot more leaky.
+     * Now we just dispose the repository in the application logic. This gives away less storage implementation details.
+     * We use DisposeAsync() and implement an IAsyncDisposable because we have to await if the transactions are finished before disposing.
+     */
+    public async ValueTask DisposeAsync()
+    {
+        // Makes it harder to misuse the repository class.
+        if (_context.Database.CurrentTransaction != null)
+            throw new Exception("Disposing DatabaseContext while still in use!");
+        
+        await _context.DisposeAsync();
+        GC.SuppressFinalize(this);
+        await Task.CompletedTask;
+    }
 }
 ```
 
@@ -219,12 +257,10 @@ public class BannedWeaponRepository : IRepository<BannedWeapon, string>
 
 It's finally time to create our main application logic. We register several callback for events like `OnGetPlayerStats` and `OnPlayerJoin`. We also register a command handler for the `!banweapon` and `!unbanweapon` commands.
 
-Since we are passing a `DatabaseContext` to the repositories, the abstraction is leaky, as that is something specific to our storage system. There are ways of solving this issue, but I want to keep the example as simple as possible for now.
-
 `Program.cs`:
 
 ```csharp
-using BattleBitAPI;
+﻿using BattleBitAPI;
 using BattleBitAPI.Common;
 using BattleBitAPI.Server;
 using CommunityServerAPI.Models;
@@ -271,28 +307,27 @@ class MyGameServer : GameServer<MyPlayer>
 
         var words = message.Split(" ");
 
-        using (var context = new DatabaseContext())
-        {
-            var bannedWeapons = new BannedWeaponRepository(context);
-            switch (words[0])
-            {
-                case "!banweapon":
-                    if (!await bannedWeapons.ExistsAsync(words[1]))
-                    {
-                        await bannedWeapons.CreateAsync(new BannedWeapon { Name = words[1] });
-                    }
-                    break;
-
-                case "!unbanweapon":
-                    if (await bannedWeapons.ExistsAsync(words[1]))
-                    {
-                        await bannedWeapons.DeleteAsync(new BannedWeapon { Name = words[1] });
-                    }
-
-                    break;
-            }
-        }
+        // `Using` makes sure it gets disposed correctly (when the variable falls out of scope).
+        // We need to await it to make sure everything is finished before disposing.
+        await using var bannedWeapons = new BannedWeaponRepository();
         
+        switch (words[0])
+        {
+            case "!banweapon":
+                if (!await bannedWeapons.ExistsAsync(words[1]))
+                {
+                    await bannedWeapons.CreateAsync(new BannedWeapon { Name = words[1] });
+                }
+                break;
+
+            case "!unbanweapon":
+                if (await bannedWeapons.ExistsAsync(words[1]))
+                {
+                    await bannedWeapons.DeleteAsync(new BannedWeapon { Name = words[1] });
+                }
+
+                break;
+        }
 
         return false;
     }
@@ -301,44 +336,47 @@ class MyGameServer : GameServer<MyPlayer>
     {
         var player = new ServerPlayer { steamId = steamId, stats = stats };
         // Check if there's already an entry in the DB, if so, update it, otherwise, create one.
-        using (var context = new DatabaseContext())
+        
+        // `Using` makes sure it gets disposed correctly (when the variable falls out of scope).
+        // We need to await it to make sure everything is finished before disposing.
+        await using var players = new PlayerRepository();
+        
+        if (await players.ExistsAsync(steamId))
         {
-            var players = new PlayerRepository(context);
-            if (await players.ExistsAsync(steamId))
-            {
-                await players.UpdateAsync(player);
-            }
-            else
-            {
-                await players.CreateAsync(player);
-            }
+            await players.UpdateAsync(player);
         }
+        else
+        {
+            await players.CreateAsync(player);
+        }
+        
     }
-
+    
     public override async Task<PlayerStats> OnGetPlayerStats(ulong steamId, PlayerStats officialStats)
         // Here we try to get the player out of the database. Return a new PlayersStats() if null, otherwise
         // we will put player in a variable and return its stats.
     {
-        using (var context = new DatabaseContext())
+        // `Using` makes sure it gets disposed correctly (when the variable falls out of scope).
+        // We need to await it to make sure everything is finished before disposing.
+        await using var players = new PlayerRepository();
+        
+        return await players.FindAsync(steamId) switch
         {
-            var players = new PlayerRepository(context);
-            return await players.FindAsync(steamId) switch
-            {
-                null => new PlayerStats(),
-                var player => player.stats
-            };
-        }
+            null => new PlayerStats(),
+            var player => player.stats
+        };
     }
     
     public override async Task<OnPlayerSpawnArguments> OnPlayerSpawning(MyPlayer player, OnPlayerSpawnArguments request)
     {
         // Check if the it's in the banned weapons table, if so, we don't allow it.
-        using (var context = new DatabaseContext())
-        {
-            var bannedWeapons = new BannedWeaponRepository(context);
-            if (await bannedWeapons.ExistsAsync(request.Loadout.PrimaryWeapon.Tool.Name))
-                request.Loadout.PrimaryWeapon.Tool = default;
-        }
+        
+        // `Using` makes sure it gets disposed correctly (when the variable falls out of scope).
+        // We need to await it to make sure everything is finished before disposing.
+        await using var bannedWeapons = new BannedWeaponRepository();
+        
+        if (await bannedWeapons.ExistsAsync(request.Loadout.PrimaryWeapon.Tool.Name))
+            request.Loadout.PrimaryWeapon.Tool = default;
 
         return request;
     }
