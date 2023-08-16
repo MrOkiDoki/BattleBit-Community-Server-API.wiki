@@ -1,6 +1,7 @@
 **Wiki**
 
 - [Home](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki)
+- [Community server hosting](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Community-server-hosting)
 
  **Examples**
 
