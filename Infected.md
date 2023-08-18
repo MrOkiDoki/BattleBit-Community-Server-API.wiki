@@ -3,7 +3,6 @@ In this example, we create a game where you can become 'infected'. Any non-infec
 `program.cs`:
 
 ```csharp
-using System.Net;
 using BattleBitAPI;
 using BattleBitAPI.Common;
 using BattleBitAPI.Server;
