@@ -3,6 +3,7 @@ In this example, we create a game where you can become 'infected'. Any non-infec
 `program.cs`:
 
 ```csharp
+using System.Net;
 using BattleBitAPI;
 using BattleBitAPI.Common;
 using BattleBitAPI.Server;
@@ -12,33 +13,38 @@ class Program
     static void Main(string[] args)
     {
         var listener = new ServerListener<MyPlayer, MyGameServer>();
+        listener.OnCreatingGameServerInstance += OnCreatingGameServerInstance;
+        listener.OnCreatingPlayerInstance += OnCreatingPlayerInstance;
         listener.Start(29294);
 
         Thread.Sleep(-1);
     }
+
+    private static MyPlayer OnCreatingPlayerInstance()
+    {
+        return new MyPlayer();
+    }
+
+    private static MyGameServer OnCreatingGameServerInstance()
+    {
+        return new MyGameServer();
+    }
 }
-
-
 class MyPlayer : Player<MyPlayer>
 {
     public bool IsInfected;
     
-    // Just a function that will help us to keep infected people and non infected in separate teams
-    public void PutIntoTeam(Team team)
+    public override async Task OnSpawned()
     {
-        if (team == Team) return;
-        
-        if (IsAlive)
-            Kill();
-        
-        ChangeTeam();
-
     }
 }
-
-
 class MyGameServer : GameServer<MyPlayer>
 {
+    public override async Task OnConnected()
+    {
+        ForceStartGame();
+        ServerSettings.PlayerCollision = true;
+    }
     // ----------------- Public override -----------------
     public override async Task OnRoundStarted()
     {
@@ -49,7 +55,7 @@ class MyGameServer : GameServer<MyPlayer>
         foreach (var player in AllPlayers)
         {
             // Team B for infected, A for non-infected
-            player.PutIntoTeam(player.IsInfected ? Team.TeamB : Team.TeamA);
+            player.ChangeTeam(player.IsInfected ? Team.TeamB : Team.TeamA);
         }
     }
     
@@ -59,8 +65,8 @@ class MyGameServer : GameServer<MyPlayer>
         foreach (var player in AllPlayers.Where(p => p.IsInfected))
             player.IsInfected = false;
     }
-
-    public override async Task OnAPlayerKilledAnotherPlayer(OnPlayerKillArguments<MyPlayer> args)
+    
+    public override async Task OnAPlayerDownedAnotherPlayer(OnPlayerKillArguments<MyPlayer> args)
     {
         // Technically this should never occur, but just to be safe.
         if (!args.Killer.IsInfected)
@@ -69,12 +75,17 @@ class MyGameServer : GameServer<MyPlayer>
         InfectPlayer(args.Victim);
     }
 
+    public override async Task<bool> OnPlayerRequestingToChangeTeam(MyPlayer player, Team requestedTeam)
+    {
+        // No, we determine what team they're in.
+        return false;
+    }
+
     public override async Task<OnPlayerSpawnArguments> OnPlayerSpawning(MyPlayer player, OnPlayerSpawnArguments request)
     {
         // We do player.PutIntoTeam() here to double check that the player didn't just swap teams themselves.
         if (player.IsInfected)
         {
-            player.PutIntoTeam(Team.TeamB);
             // No primary
             request.Loadout.PrimaryWeapon = default;
             
@@ -95,7 +106,6 @@ class MyGameServer : GameServer<MyPlayer>
         }
         else // Whatever you want to do when a non-infected player is spawning.
         {
-            player.PutIntoTeam(Team.TeamA);
             // force primary weapon to M4A1
             request.Loadout.PrimaryWeapon.Tool = Weapons.M4A1;
 
@@ -114,22 +124,18 @@ class MyGameServer : GameServer<MyPlayer>
     {
         if(player.IsInfected) // Give funny bonuses to infected players.
         {
-            player.SetRunningSpeedMultiplier(2f);
-            player.SetJumpMultiplier(2f);
-            player.SetFallDamageMultiplier(0f);
-            player.SetReceiveDamageMultiplier(0.1f);
-            player.SetGiveDamageMultiplier(4f);
+            // player.SetRunningSpeedMultiplier(2f);
+            // player.SetJumpMultiplier(2f);
+            // player.SetFallDamageMultiplier(0f);
+            // player.SetReceiveDamageMultiplier(0.1f);
+            // player.SetGiveDamageMultiplier(4f);
+
+            player.Modifications.RunningSpeedMultiplier = 2f;
+            player.Modifications.JumpHeightMultiplier = 2f;
+            player.Modifications.FallDamageMultiplier = 0f;
+            player.Modifications.ReceiveDamageMultiplier = 0.5f;
+            player.Modifications.GiveDamageMultiplier = 4f;
         }
-    }
-    
-    public override async Task OnPlayerDisconnected(MyPlayer player)
-    {
-        // Someone just left.... maybe everyone is now infected, or no one. We handle that here
-        
-        EndIfAllInfected();
-        
-        if (!AllPlayers.Any(p => p.IsInfected))
-            InfectRando();
     }
 
     // ------------- Private -----------
@@ -146,21 +152,15 @@ class MyGameServer : GameServer<MyPlayer>
         player.IsInfected = true;
         player.Message("You have been infected!");
         
-        player.PutIntoTeam(Team.TeamB);
+        player.ChangeTeam(Team.TeamB);
 
         SayToChat($"SERVER: {player.Name} has been infected!");
         
-        EndIfAllInfected();
-    }
-
-    private void EndIfAllInfected()
-    {
-        // This function ends when everyone's infected, so here we return early if that's not the case.
         if (!AllPlayers.All(p => p.IsInfected)) return;
         
         AnnounceShort("Everyone has been infected!");
         ForceEndGame();
     }
+    
 }
-
 ```
