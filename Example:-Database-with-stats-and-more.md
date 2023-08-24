@@ -1,6 +1,6 @@
 ## Getting started
 
-In this example, we want to connect to a database to store player stats, ban certain weapons and whitelist gameservers. We will use EntityFramework for this with a MySQL database. You will need to already have database for this.
+In this example, we want to connect to a database to store player stats, ban certain weapons and whitelist gameservers. We will use EntityFramework for this with a MySQL database. You will need to already have database for this. This example is a bit more advanced, so I recommend that you read the [infected example](https://github.com/MrOkiDoki/BattleBit-Community-Server-API/wiki/Example:-Infected) first, to get a grasp of how the API works.
 
 **Features of this example:**
 
