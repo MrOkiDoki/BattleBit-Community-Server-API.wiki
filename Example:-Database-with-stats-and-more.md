@@ -10,39 +10,13 @@ In this example, we want to connect to a database to store player stats, ban cer
 
 **The full code for this example can be found [here](https://github.com/Julgers/Database-connection-example).**
 
-To install our dependencies, run the following commands:
+To install all of our dependencies, run the following command:
 
 ```bash
-dotnet add package CommunityServerAPI
+dotnet add package CommunityServerAPI Microsoft.EntityFrameworkCore.SqlServer Microsoft.EntityFrameworkCore.Design Pomelo.EntityFrameworkCore.MySql Microsoft.EntityFrameworkCore.Proxies Microsoft.EntityFrameworkCore.Relational Microsoft.Hosting Microsoft.Hosting.Abstractions
 ```
 
-```bash
-dotnet add package Microsoft.EntityFrameworkCore.SqlServer
-```
-
-```bash
-dotnet add package Microsoft.EntityFrameworkCore.Design
-```
-
-```bash
-dotnet add package Pomelo.EntityFrameworkCore.MySql
-```
-
-```bash
-dotnet add package Microsoft.EntityFrameworkCore.Proxies
-```
-
-```bash
-dotnet add package Microsoft.EntityFrameworkCore.Relational
-```
-
-```bash
-dotnet add package Microsoft.Hosting
-```
-
-```bash
-dotnet add package Microsoft.Hosting.Abstractions
-```
+This installs the Community API to interact with the gameserver(s), EntityFramework for the database connection and Microsoft.Hosting for our services.
 
 ## Models
 
