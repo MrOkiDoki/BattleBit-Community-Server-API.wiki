@@ -1,5 +1,13 @@
 In this example, we use a Discord webhook to send messages to a Discord channel when certain events happen on the gameserver.
 
+To get started, make a fresh .NET 6.0 project, and install the community server API inside of it:
+
+```bash
+dotnet add package CommunityServerAPI
+```
+
+Then we shall write our main API logic.
+
 `Program.cs`:
 
 ```csharp
@@ -9,7 +17,9 @@ using BattleBitAPI;
 using BattleBitAPI.Common;
 using BattleBitAPI.Server;
 
-class Program
+namespace DiscordWebhook;
+
+internal static class Program
 {
     public const string DiscordWebhookUrl = "https://discord.com/api/webhooks/xxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
 
@@ -24,18 +34,23 @@ class Program
         Client = new HttpClient();
         var listener = new ServerListener<MyPlayer, MyGameServer>();
         listener.Start(29294);
-
+        
+        // The listener is running, now we just want this thread to sleep so that the program does not exit.
+        // Alternatively, you could make the listener a hosted service, which allows for more flexibility including
+        // dependency injection. See https://github.com/Julgers/Database-connection-example/blob/main/Program.cs for an
+        // example on how to do that.
         Thread.Sleep(-1);
     }
 
 
 }
-class MyPlayer : Player<MyPlayer>
+
+internal class MyPlayer : Player<MyPlayer>
 {
     
 }
 
-class MyGameServer : GameServer<MyPlayer>
+internal class MyGameServer : GameServer<MyPlayer>
 {
     public override async Task OnConnected()
     {
